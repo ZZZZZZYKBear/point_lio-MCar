@@ -1,0 +1,22 @@
+<launch>
+  <!-- 加载你的 PCD 地图 -->
+  <node pkg="map_server" type="map_server" name="map_server" args="$(find robot_navigation)/map/map.yaml" />
+
+  <!-- 强制坐标变换（让导航认为机器人在原点） -->
+  <node pkg="tf2_ros" type="static_transform_publisher" name="map2odom" args="0 0 0 0 0 0 map odom 100" />
+  <node pkg="tf2_ros" type="static_transform_publisher" name="odom2base" args="0 0 0 0 0 0 odom base_link 100" />
+
+  <!-- 导航节点 -->
+  <node pkg="move_base" type="move_base" name="move_base" output="screen">
+    <param name="base_global_planner" value="global_planner/GlobalPlanner"/>
+    <param name="base_local_planner" value="teb_local_planner/TebLocalPlannerROS"/>
+
+    <param name="global_costmap/global_frame" value="map"/>
+    <param name="global_costmap/robot_base_frame" value="base_link"/>
+    <param name="local_costmap/global_frame" value="odom"/>
+    <param name="local_costmap/robot_base_frame" value="base_link"/>
+
+    <remap from="/scan" to="/unilidar/cloud"/>
+    <remap from="/odom" to="/Odometry"/>
+  </node>
+</launch>

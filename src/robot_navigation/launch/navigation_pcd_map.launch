@@ -1,0 +1,15 @@
+<launch>
+  <!-- 加载你从 PCD 转出来的地图 -->
+  <node pkg="map_server" type="map_server" name="map_server"
+        args="$(find robot_navigation)/map/map.yaml" />
+
+  <!-- 导航核心：A* + TEB -->
+  <node pkg="move_base" type="move_base" name="move_base" output="screen">
+    <param name="base_global_planner" value="global_planner/GlobalPlanner"/>
+    <param name="base_local_planner" value="teb_local_planner/TebLocalPlannerROS"/>
+
+    <!-- 对接 Point-LIO -->
+    <remap from="/scan" to="/unilidar/cloud"/>
+    <remap from="/odom" to="/Odometry"/>
+  </node>
+</launch>

@@ -1,0 +1,30 @@
+<launch>
+  <!-- 加载PCD到2D网格的地图 -->
+  <arg name="map_file" default="$(find robot_navigation)/map/map.yaml"/>
+  <node pkg="map_server" type="map_server" name="map_server" args="$(arg map_file)" />
+
+  <!-- 建立必要的TF树，对接Point-LIO的非常规坐标系名称到ROS标准名称 -->
+  <!-- 导航堆栈需要: map -> odom -> base_link -->
+  <!-- 如果PointLIO发了 camera_init -> aft_mapped，我们需要把它接到树里。-->
+  <node pkg="tf2_ros" type="static_transform_publisher" name="map_to_camera_init" args="0 0 0 0 0 0 map camera_init" />
+  <node pkg="tf2_ros" type="static_transform_publisher" name="camera_init_to_odom" args="0 0 0 0 0 0 camera_init odom" />
+  <node pkg="tf2_ros" type="static_transform_publisher" name="odom_to_aft_mapped" args="0 0 0 0 0 0 odom aft_mapped" />
+  <node pkg="tf2_ros" type="static_transform_publisher" name="aft_mapped_to_base_link" args="0 0 0 0 0 0 aft_mapped base_link" />
+
+  <!-- 导航主节点 -->
+  <node pkg="move_base" type="move_base" name="move_base" output="screen" clear_params="true">
+    <!-- 全局与局部规划器 -->
+    <param name="base_global_planner" value="global_planner/GlobalPlanner" />
+    <param name="base_local_planner" value="teb_local_planner/TebLocalPlannerROS" />
+    
+    <!-- 加载导航参数 -->
+    <rosparam file="$(find robot_navigation)/config/costmap_common_params.yaml" command="load" ns="global_costmap" />
+    <rosparam file="$(find robot_navigation)/config/costmap_common_params.yaml" command="load" ns="local_costmap" />
+    <rosparam file="$(find robot_navigation)/config/local_costmap_params.yaml" command="load" />
+    <rosparam file="$(find robot_navigation)/config/global_costmap_params.yaml" command="load" />
+    <rosparam file="$(find robot_navigation)/config/teb_local_planner_params.yaml" command="load" />
+
+    <remap from="/odom" to="/Odometry" />
+    <remap from="/cmd_vel" to="/cmd_vel_nav" />
+  </node>
+</launch>

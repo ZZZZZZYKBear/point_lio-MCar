@@ -1,0 +1,13 @@
+TebLocalPlannerROS:
+  odom_topic: /Odometry
+  map_frame: odom
+
+  max_vel_x: 0.4
+  min_vel_x: -0.1
+  max_vel_theta: 0.8
+  acc_lim_x: 0.5
+  acc_lim_theta: 0.6
+
+  footprint_model:
+    type: circular
+    radius: 0.22
