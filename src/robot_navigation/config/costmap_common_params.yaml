@@ -6,6 +6,7 @@ inflation_radius: 0.4
 observation_sources: laser
 laser:
   data_type: PointCloud2
-  topic: /unilidar/cloud
+  topic: /pointlio/cloud_registered_body
   marking: true
   clearing: true
+  sensor_frame: aft_mapped
