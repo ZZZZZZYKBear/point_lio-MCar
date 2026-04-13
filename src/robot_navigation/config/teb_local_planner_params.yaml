@@ -12,12 +12,21 @@ TebLocalPlannerROS:
 
   # Robot
   max_vel_x: 0.4
-  min_vel_x: -0.1
-  max_vel_x_backwards: 0.15
+  max_vel_y: 0.3          # 麦克纳姆轮必须开启 y 方向的速度限制！
+  min_vel_x: -0.4         # 麦克纳姆轮可以全向平移
+  max_vel_x_backwards: 0.4
   max_vel_theta: 0.4
   acc_lim_x: 0.5
+  acc_lim_y: 0.5          # y 轴也需要加速度限制
   acc_lim_theta: 0.6
-  min_turning_radius: 0.0 # diff drive
+  min_turning_radius: 0.0 # diff drive / omni
+
+  weight_kinematics_nh: 0.001           # 【重要】降低非完备性权重，允许小车走斜线（产生Vy）
+  weight_kinematics_forward_drive: 1.0  # 稍微允许倒车或横移时不会收到严重惩罚
+
+  # 麦轮/全向底盘必须取消纯差速偏好
+  # min_turning_radius: 0.0 其实就是原地转圈
+  cmd_angle_instead_rotvel: False
 
   footprint_model:
     type: circular
