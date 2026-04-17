@@ -1,0 +1,6 @@
+# Stable aliases for serial devices in slam_ws
+# Lidar (CP2102) fixed on physical USB path 2.2 -> /dev/lslidar
+# MCU   (CH340) fixed on physical USB path 2.3 -> /dev/mcu
+
+SUBSYSTEM=="tty", KERNEL=="ttyUSB*", ENV{ID_PATH}=="platform-3610000.xhci-usb-0:2.2:1.0", SYMLINK+="lslidar"
+SUBSYSTEM=="tty", KERNEL=="ttyUSB*", ENV{ID_PATH}=="platform-3610000.xhci-usb-0:2.3:1.0", SYMLINK+="mcu"

@@ -1,0 +1,12 @@
+<launch>
+  <arg name="scan_topic" default="/x10/scan"/>
+    <!-- arg name="scan_topic" default="/scan" -->
+  <arg name="base_frame" default="base_link"/>
+  <arg name="odom_frame" default="odom"/>
+  <arg name="global_frame" default="map"/>
+
+  <node pkg="amcl" type="amcl" name="amcl" output="screen" clear_params="true">
+    <rosparam command="load" file="$(find xirui_nav_pkg)/config/amcl/amcl.yaml" subst_value="true"/>
+    <remap from="scan" to="$(arg scan_topic)"/>
+  </node>
+</launch>

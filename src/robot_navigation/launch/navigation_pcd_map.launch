@@ -9,7 +9,7 @@
     <param name="base_local_planner" value="teb_local_planner/TebLocalPlannerROS"/>
 
     <!-- 对接 Point-LIO -->
-    <remap from="/scan" to="/unilidar/cloud"/>
+    <remap from="/scan" to="/x10/scan"/>
     <remap from="/odom" to="/Odometry"/>
   </node>
 </launch>

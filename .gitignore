@@ -8,3 +8,4 @@ install_isolated/
 *~
 *.swp
 *.bak
+**/.vscode/**

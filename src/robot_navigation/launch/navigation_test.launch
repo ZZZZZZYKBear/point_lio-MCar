@@ -16,7 +16,7 @@
     <param name="local_costmap/global_frame" value="odom"/>
     <param name="local_costmap/robot_base_frame" value="base_link"/>
 
-    <remap from="/scan" to="/unilidar/cloud"/>
+    <remap from="/scan" to="/x10/scan"/>
     <remap from="/odom" to="/Odometry"/>
   </node>
 </launch>

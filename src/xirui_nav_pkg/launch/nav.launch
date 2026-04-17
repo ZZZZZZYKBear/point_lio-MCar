@@ -1,0 +1,49 @@
+<launch>
+  <arg name="map_file" default="$(find xirui_nav_pkg)/maps/map.yaml"/>
+  <arg name="scan_topic" default="/x10/scan"/>
+  <arg name="cmd_vel_topic" default="/cmd_vel_nav"/>
+  <arg name="odom_topic" default="/odom"/>
+
+  <arg name="base_frame" default="base_link"/>
+  <arg name="odom_frame" default="odom"/>
+  <arg name="global_frame" default="map"/>
+  <arg name="local_costmap_frame" default="odom"/>
+
+  <arg name="publish_static_odom_tf" default="true"/>
+  <arg name="odom_to_base_x" default="0.0"/>
+  <arg name="odom_to_base_y" default="0.0"/>
+  <arg name="odom_to_base_z" default="0.0"/>
+  <arg name="odom_to_base_yaw" default="0.0"/>
+  <arg name="odom_to_base_pitch" default="0.0"/>
+  <arg name="odom_to_base_roll" default="0.0"/>
+
+  <arg name="use_rviz" default="true"/>
+  <arg name="rviz_config" default="$(find xirui_nav_pkg)/rviz/nav_debug.rviz"/>
+
+  <node pkg="map_server" type="map_server" name="map_server" args="$(arg map_file)" output="screen">
+    <param name="frame_id" value="$(arg global_frame)"/>
+  </node>
+
+  <group if="$(arg publish_static_odom_tf)">
+    <node pkg="tf2_ros" type="static_transform_publisher" name="odom_to_base_static_tf"
+          args="$(arg odom_to_base_x) $(arg odom_to_base_y) $(arg odom_to_base_z) $(arg odom_to_base_yaw) $(arg odom_to_base_pitch) $(arg odom_to_base_roll) $(arg odom_frame) $(arg base_frame)"/>
+  </group>
+
+  <include file="$(find xirui_nav_pkg)/launch/amcl.launch">
+    <arg name="scan_topic" value="$(arg scan_topic)"/>
+    <arg name="base_frame" value="$(arg base_frame)"/>
+    <arg name="odom_frame" value="$(arg odom_frame)"/>
+    <arg name="global_frame" value="$(arg global_frame)"/>
+  </include>
+
+  <include file="$(find xirui_nav_pkg)/launch/move_base.launch">
+    <arg name="scan_topic" value="$(arg scan_topic)"/>
+    <arg name="cmd_vel_topic" value="$(arg cmd_vel_topic)"/>
+    <arg name="odom_topic" value="$(arg odom_topic)"/>
+    <arg name="base_frame" value="$(arg base_frame)"/>
+    <arg name="global_frame" value="$(arg global_frame)"/>
+    <arg name="local_costmap_frame" value="$(arg local_costmap_frame)"/>
+  </include>
+
+  <node if="$(arg use_rviz)" pkg="rviz" type="rviz" name="rviz" args="-d $(arg rviz_config)"/>
+</launch>

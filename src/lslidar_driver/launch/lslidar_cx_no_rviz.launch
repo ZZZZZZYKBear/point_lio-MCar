@@ -1,0 +1,46 @@
+<launch>
+  <arg name="device_ip" default="192.168.1.200"/>
+  <arg name="msop_port" default="2368"/>
+  <arg name="difop_port" default="2369"/>
+  <arg name="pcl_type" default="false"/>
+  <arg name="use_time_service" default="false"/>
+  <arg name="use_first_point_time" default="false"/>
+  <arg name="use_absolute_time" default="false"/>
+  <arg name="packet_rate" default="1695.0"/>
+
+  <arg name="ns" default="cx"/>
+  <arg name="frame_id" default="laser_link"/>
+  <arg name="pointcloud_topic" default="lslidar_point_cloud"/>
+
+  <node pkg="lslidar_driver" type="lslidar_driver_node" name="lslidar_driver_node" output="screen" ns="$(arg ns)">
+    <param name="filter_angle_file" value="$(find lslidar_driver)/params/filter_angle.yaml"/>
+    <param name="packet_rate" value="$(arg packet_rate)"/>
+    <param name="lidar_type" value="CX"/>
+    <param name="device_ip" value="$(arg device_ip)"/>
+    <param name="msop_port" value="$(arg msop_port)"/>
+    <param name="difop_port" value="$(arg difop_port)"/>
+    <param name="use_time_service" value="$(arg use_time_service)"/>
+    <param name="pcl_type" value="$(arg pcl_type)"/>
+    <param name="add_multicast" value="false"/>
+    <param name="group_ip" value="224.1.1.2"/>
+    <param name="frame_id" value="$(arg frame_id)"/>
+    <param name="pointcloud_topic" value="$(arg pointcloud_topic)"/>
+    <param name="use_first_point_time" value="$(arg use_first_point_time)"/>
+    <param name="use_absolute_time" value="$(arg use_absolute_time)"/>
+    <param name="min_range" value="0.15"/>
+    <param name="max_range" value="200.0"/>
+    <param name="angle_disable_min" value="0"/>
+    <param name="angle_disable_max" value="0"/>
+    <param name="horizontal_angle_resolution" value="0.18"/>
+    <param name="publish_scan" value="false"/>
+    <param name="scan_num" value="8"/>
+
+    <param name="is_pretreatment" value="false"/>
+    <param name="x_offset" value="0.0"/>
+    <param name="y_offset" value="0.0"/>
+    <param name="z_offset" value="0.0"/>
+    <param name="roll" value="0.0"/>
+    <param name="pitch" value="0.0"/>
+    <param name="yaw" value="0.0"/>
+  </node>
+</launch>

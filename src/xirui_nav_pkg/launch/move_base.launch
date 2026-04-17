@@ -1,0 +1,23 @@
+<launch>
+  <arg name="scan_topic" default="/x10/scan"/>
+  <arg name="cmd_vel_topic" default="/cmd_vel"/>
+  <arg name="odom_topic" default="/odom"/>
+  <arg name="base_frame" default="base_link"/>
+  <arg name="global_frame" default="map"/>
+  <arg name="local_costmap_frame" default="odom"/>
+
+  <node pkg="move_base" type="move_base" name="move_base" output="screen" clear_params="true" respawn="false">
+    <param name="base_global_planner" value="global_planner/GlobalPlanner"/>
+    <param name="base_local_planner" value="dwa_local_planner/DWAPlannerROS"/>
+
+    <rosparam command="load" file="$(find xirui_nav_pkg)/config/move_base/move_base_params.yaml"/>
+    <rosparam command="load" file="$(find xirui_nav_pkg)/config/move_base/costmap_common_params.yaml" ns="global_costmap" subst_value="true"/>
+    <rosparam command="load" file="$(find xirui_nav_pkg)/config/move_base/costmap_common_params.yaml" ns="local_costmap" subst_value="true"/>
+    <rosparam command="load" file="$(find xirui_nav_pkg)/config/move_base/global_costmap_params.yaml" subst_value="true"/>
+    <rosparam command="load" file="$(find xirui_nav_pkg)/config/move_base/local_costmap_params.yaml" subst_value="true"/>
+    <rosparam command="load" file="$(find xirui_nav_pkg)/config/move_base/global_planner_params.yaml"/>
+    <rosparam command="load" file="$(find xirui_nav_pkg)/config/move_base/dwa_local_planner_params.yaml" subst_value="true"/>
+
+    <remap from="cmd_vel" to="$(arg cmd_vel_topic)"/>
+  </node>
+</launch>
