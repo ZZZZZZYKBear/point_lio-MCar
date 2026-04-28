@@ -1,12 +1,12 @@
 # xirui_nav_pkg
 
-ROS1 导航配置包（AMCL + move_base + DWA）。
+ROS1 导航配置包（AMCL + move_base + A* + DWA）。
 
 ## 功能说明
 
 - 使用 map_server 加载地图。
 - 使用 AMCL 做激光定位，扫描话题默认 `/scan`。
-- 使用 move_base + DWA 进行全局/局部规划。
+- 使用 A* 进行全局规划，DWA 进行局部规划。
 - 无里程计 TF 时，可启用静态 `odom -> base_link`。
 - 控制指令默认发布到 `/cmd_vel`，可通过参数修改。
 

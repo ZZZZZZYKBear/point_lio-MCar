@@ -16,10 +16,23 @@ class MCUCommunicator:
         self.port_param = rospy.get_param('~port', '/dev/mcu')
         self.baudrate = rospy.get_param('~baudrate', 115200)
         self.cmd_vel_topic = rospy.get_param('~cmd_vel_topic', '/cmd_vel')
+        self.teleop_cmd_vel_topic = rospy.get_param('~teleop_cmd_vel_topic', '/cmd_vel_teleop')
+        self.teleop_timeout = rospy.get_param('~teleop_timeout', 4.0)
         self.lidar_ctrl_topic = rospy.get_param('~lidar_ctrl_topic', '/lidar_ctrl')
+        self.max_linear_speed = rospy.get_param('~max_linear_speed', 2.0)
+        self.max_angular_speed = rospy.get_param('~max_angular_speed', 4.0)
+        self.linear_accel_limit = rospy.get_param('~linear_accel_limit', 5.0)
+        self.angular_accel_limit = rospy.get_param('~angular_accel_limit', 0.03)
+        self.allow_lateral_motion = rospy.get_param('~allow_lateral_motion', False)
+        self.cmd_timeout = rospy.get_param('~cmd_timeout', 0.4)
         self.lidar_ctrl = 0  # 默认雷达停止状态(1:开, 0:关)
         self.serial_port = None
         self.port = self.resolve_port(self.port_param)
+        self.last_vx = 0.0
+        self.last_vy = 0.0
+        self.last_wz = 0.0
+        self.last_cmd_time = rospy.Time.now()
+        self.last_teleop_time = rospy.Time(0)
         
         if self.port:
             try:
@@ -32,8 +45,10 @@ class MCUCommunicator:
 
         # 订阅 move_base 发出的经过重新映射后的速度话题
         self.sub_cmd_vel = rospy.Subscriber(self.cmd_vel_topic, Twist, self.cmd_vel_cb)
+        self.sub_teleop_cmd_vel = rospy.Subscriber(self.teleop_cmd_vel_topic, Twist, self.teleop_cmd_vel_cb)
         # 添加雷达启停控制的话题订阅，供你从其他节点控制雷达
         self.sub_lidar_ctrl = rospy.Subscriber(self.lidar_ctrl_topic, Bool, self.lidar_ctrl_cb)
+        self.watchdog_timer = rospy.Timer(rospy.Duration(0.05), self.watchdog_cb)
 
     def resolve_port(self, configured_port):
         if configured_port and configured_port.lower() != 'auto':
@@ -65,25 +80,26 @@ class MCUCommunicator:
     def lidar_ctrl_cb(self, msg):
         self.lidar_ctrl = 100 if msg.data else 0
 
-    def cmd_vel_cb(self, msg):
-        linear_vx = max(-15.0, min(15.0, msg.linear.x))
-        linear_vy = max(-15.0, min(15.0, msg.linear.y))
-        
-        # 如果你的自转方向也刚好偏离（发正角速度车却向右转），也可以对角速度取反： -msg.angular.z
-        angular_wz = max(-0.4, min(0.4, msg.angular.z))
-        
-        # 构造数据包
-        # 格式：包头(0x75) + Vx(float) + Vy(float) + Wz(float) + LidarCtrl(byte)
-        # 单片机一般以小端模式(<)解析，格式 '<B3fB' 代表： 1个unsigned char, 3个float, 1个unsigned char
+    @staticmethod
+    def clamp(value, min_value, max_value):
+        return max(min_value, min(max_value, value))
+
+    @staticmethod
+    def limit_rate(target, current, max_delta):
+        if target > current + max_delta:
+            return current + max_delta
+        if target < current - max_delta:
+            return current - max_delta
+        return target
+
+    def send_velocity(self, linear_vx, linear_vy, angular_wz):
         header = 0x75
         data_packet = struct.pack('<B3fB', header, linear_vx, linear_vy, angular_wz, self.lidar_ctrl)
-        
         hex_str = ' '.join([f"{b:02X}" for b in data_packet])
-        
+
         if self.serial_port and self.serial_port.is_open:
             try:
                 self.serial_port.write(data_packet)
-                # 如果速度和角速度全为0，降低控制台打印频率以防刷屏
                 if linear_vx == 0.0 and linear_vy == 0.0 and angular_wz == 0.0:
                     rospy.loginfo_throttle(1.0, f"发送(静止) -> Hex: [{hex_str}] | Vx:{linear_vx:.2f} Vy:{linear_vy:.2f} Wz:{angular_wz:.2f} 雷达:{self.lidar_ctrl}")
                 else:
@@ -91,8 +107,59 @@ class MCUCommunicator:
             except Exception as e:
                 rospy.logerr(f"串口发送失败: {e}")
         else:
-            # 当串口未连接或权限不足导致未打开时，依然在终端打印提示，以证明收到了ROS消息
             rospy.logwarn_throttle(1.0, f"(串口未连接) 收到指令 -> Hex: [{hex_str}] | Vx:{linear_vx:.2f} Vy:{linear_vy:.2f} Wz:{angular_wz:.2f} 雷达:{self.lidar_ctrl}")
+
+    def ramp_velocity(self, target_vx, target_vy, target_wz, dt):
+        linear_vx = target_vx
+        linear_vy = target_vy
+        angular_wz = target_wz
+        self.last_vx = linear_vx
+        self.last_vy = linear_vy
+        self.last_wz = angular_wz
+        return linear_vx, linear_vy, angular_wz
+
+    def watchdog_cb(self, _event):
+        now = rospy.Time.now()
+        if (now - self.last_cmd_time).to_sec() <= self.cmd_timeout:
+            return
+        linear_vx, linear_vy, angular_wz = self.ramp_velocity(0.0, 0.0, 0.0, 0.05)
+        if abs(linear_vx) < 1e-4 and abs(linear_vy) < 1e-4 and abs(angular_wz) < 1e-4:
+            linear_vx = 0.0
+            linear_vy = 0.0
+            angular_wz = 0.0
+        self.send_velocity(linear_vx, linear_vy, angular_wz)
+
+    def teleop_active(self, now):
+        return (now - self.last_teleop_time).to_sec() <= self.teleop_timeout
+
+    def process_cmd_vel(self, msg, now):
+        dt = (now - self.last_cmd_time).to_sec()
+        if dt <= 0.0 or dt > 0.5:
+            dt = 0.1
+        self.last_cmd_time = now
+
+        target_vx = self.clamp(msg.linear.x, -self.max_linear_speed, self.max_linear_speed)
+        if self.allow_lateral_motion:
+            target_vy = self.clamp(msg.linear.y, -self.max_linear_speed, self.max_linear_speed)
+        else:
+            target_vy = 0.0
+
+        # 如果你的自转方向也刚好偏离（发正角速度车却向右转），也可以对角速度取反： -msg.angular.z
+        target_wz = self.clamp(msg.angular.z, -self.max_angular_speed, self.max_angular_speed)
+
+        linear_vx, linear_vy, angular_wz = self.ramp_velocity(target_vx, target_vy, target_wz, dt)
+        self.send_velocity(linear_vx, linear_vy, angular_wz)
+
+    def cmd_vel_cb(self, msg):
+        now = rospy.Time.now()
+        if self.teleop_active(now):
+            return
+        self.process_cmd_vel(msg, now)
+
+    def teleop_cmd_vel_cb(self, msg):
+        now = rospy.Time.now()
+        self.last_teleop_time = now
+        self.process_cmd_vel(msg, now)
 
 if __name__ == '__main__':
     try:

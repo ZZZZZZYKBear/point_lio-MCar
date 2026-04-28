@@ -20,7 +20,7 @@ LSLIDAR_FRAME="laser_link"
 LSLIDAR_SCAN_TOPIC="/x10/scan"
 CMD_VEL_TOPIC="/cmd_vel"
 NAV_MAP_FILE="${WORKSPACE}/src/${NAV_PACKAGE}/maps/map.yaml"
-PUBLISH_STATIC_ODOM_TF="true"        # 无动态里程计时，使用静态 odom->base_link TF
+PUBLISH_STATIC_ODOM_TF="false"        # 无动态里程计时，使用静态 odom->base_link TF
 USE_POINTCLOUD_TO_LASERSCAN="false"  # 2D雷达(M10P)建议false；3D点云转2D时设为true
 
 REQUIRED_FILES=(
@@ -73,12 +73,21 @@ sleep 2
 gnome-terminal --tab --title="Keyboard_Teleop" -- bash -c "\
     source ${WORKSPACE}/devel/setup.bash; \
     echo '启动 小车键盘控制程序...'; \
-    rosrun ${ROBOT_NAV_PACKAGE} keyboard_teleop.py; \
+    rosrun ${ROBOT_NAV_PACKAGE} keyboard_teleop.py _cmd_vel_topic:=/cmd_vel_teleop; \
     exec bash"
 
 sleep 2
 
-# 5. 启动导航程序 (xirui_nav_pkg: AMCL + move_base)
+# 5. 启动激光里程计，发布 odom->base_link TF 和 /odom
+gnome-terminal --tab --title="Laser_Odom" -- bash -c "\
+    source /home/nano/slam_ws/devel/setup.bash; \
+    read -p '直接按回车键(Enter)启动激光里程计...' var; \
+    roslaunch laser_scan_matcher test.launch; \
+    exec bash"
+
+sleep 2
+
+# 6. 启动导航程序 (xirui_nav_pkg: AMCL + move_base)
 # 工作空间：/home/nano/slam_ws
 gnome-terminal --tab --title="Navigation" -- bash -c "\
     source ${WORKSPACE}/devel/setup.bash; \
@@ -87,7 +96,7 @@ gnome-terminal --tab --title="Navigation" -- bash -c "\
     echo -e '\e[1;33m当前使用 ${NAV_PACKAGE} 的 AMCL + move_base 启动链路（M10P 直出 /x10/scan）。\e[0m'; \
     echo -e '\e[1;33m您可以按下回车键(Enter)直接启动导航，或者手动复制以下命令并在本终端执行：\e[0m'; \
     echo -e '\e[1;36m${NAV_LAUNCH_CMD}\e[0m'; \
-    echo -e '\e[1;31m注意：当前为静态 odom->base_link TF 模式，如有真实里程计建议改为动态里程计链路。\e[0m'; \
+    echo -e '\e[1;33m注意：当前使用 laser_scan_matcher 发布 odom->base_link TF 和 /odom。\e[0m'; \
     echo -e '\e[1;32m============================================\e[0m'; \
     read -p '直接按回车键(Enter)启动运行...' var; \
     ${NAV_LAUNCH_CMD}; \
@@ -95,13 +104,14 @@ gnome-terminal --tab --title="Navigation" -- bash -c "\
     #roslaunch xirui_nav_pkg nav.launch map_file:=/home/nano/slam_ws/src/xirui_nav_pkg/maps/map.yaml scan_topic:=/x10/scan cmd_vel_topic:=/cmd_vel odom_topic:=/odom base_frame:=base_link odom_frame:=odom global_frame:=map local_costmap_frame:=odom publish_static_odom_tf:=true
 
 # pointcloud to laserscan
-gnome-terminal --tab --title="pointcloud to laserscan" -- bash -c "\
-    source /home/nano/slam_ws/devel/setup.bash; \
-    read -p '直接按回车键(Enter)启动pointcloud to laserscan 发布baselink->lidarlink...' var; \
-    roslaunch pointcloud_to_laserscan points_to_laser.launch; \
-    exec bash"
-else
-    echo "已跳过 pointcloud_to_laserscan（当前为2D雷达直出LaserScan模式）"
+if [[ "${USE_POINTCLOUD_TO_LASERSCAN}" == "true" ]]; then
+    gnome-terminal --tab --title="pointcloud to laserscan" -- bash -c "\
+        source /home/nano/slam_ws/devel/setup.bash; \
+        read -p '直接按回车键(Enter)启动pointcloud to laserscan 发布baselink->lidarlink...' var; \
+        roslaunch pointcloud_to_laserscan points_to_laser.launch; \
+        exec bash"
 fi
+
+
 
 echo "所有终端页已开启！"

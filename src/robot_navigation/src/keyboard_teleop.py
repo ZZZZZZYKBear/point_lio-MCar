@@ -58,8 +58,8 @@ def main():
     pub_vel = rospy.Publisher(cmd_vel_topic, Twist, queue_size=1)
     pub_lidar = rospy.Publisher(lidar_ctrl_topic, Bool, queue_size=1)
 
-    speed = 4  # 默认线速度 0.5 m/s
-    turn = 0.1   # 默认角速度 0.5 rad/s
+    speed = 0.5  # 默认线速度 0.5 m/s
+    turn = 1.0   # 默认角速度 1.0 rad/s
     
     lidar_status = False  # 雷达默认关闭
 
@@ -70,6 +70,7 @@ def main():
     y = 0
     th = 0
     keep_alive = 0
+    was_active = False
     
     print(msg)
     # 初始化发布雷达停止
@@ -111,17 +112,22 @@ def main():
                     y = 0
                     th = 0
 
-            # 组装Twist并发布
-            twist = Twist()
-            twist.linear.x = x * speed
-            twist.linear.y = y * speed
-            twist.linear.z = 0
-            
-            twist.angular.x = 0
-            twist.angular.y = 0
-            twist.angular.z = th * turn
-            
-            pub_vel.publish(twist)
+            active_command = x != 0 or y != 0 or th != 0
+            should_publish = active_command or was_active or key != ''
+
+            if should_publish:
+                twist = Twist()
+                twist.linear.x = x * speed
+                twist.linear.y = y * speed
+                twist.linear.z = 0
+                
+                twist.angular.x = 0
+                twist.angular.y = 0
+                twist.angular.z = th * turn
+                
+                pub_vel.publish(twist)
+
+            was_active = active_command
 
     except Exception as e:
         print(f"ERROR: {e}")
